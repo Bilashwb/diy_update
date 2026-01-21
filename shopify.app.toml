@@ -1,0 +1,36 @@
+# Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
+
+client_id = "7c1960dfbbed9701d4ef1a175e96ada2"
+name = "QuickPacks Admin"
+handle = "diy-admin"
+application_url = "https://diy-pb6h.onrender.com"
+embedded = true
+
+[build]
+dev_store_url = "bilash-demo.myshopify.com"
+automatically_update_urls_on_dev = true
+
+[webhooks]
+api_version = "2025-07"
+
+  [[webhooks.subscriptions]]
+  topics = [ "app/uninstalled" ]
+  uri = "/webhooks/app/uninstalled"
+
+  [[webhooks.subscriptions]]
+  topics = [ "app/scopes_update" ]
+  uri = "/webhooks/app/scopes_update"
+
+[access_scopes]
+# Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
+scopes = "write_publications,read_publications,read_customers,read_fulfillments,write_fulfillments,read_inventory,write_inventory,write_locations,read_locations,read_orders,write_orders,read_products,write_products,read_returns,write_returns,read_shipping,write_shipping,read_customer_events,write_pixels,read_assigned_fulfillment_orders,write_assigned_fulfillment_orders,read_merchant_managed_fulfillment_orders,write_merchant_managed_fulfillment_orders,read_third_party_fulfillment_orders,write_files,read_files,write_themes"
+
+[auth]
+redirect_urls = [
+  "https://diy-pb6h.onrender.com/auth/callback",
+  "https://diy-pb6h.onrender.com/auth/shopify/callback",
+  "https://diy-pb6h.onrender.com/api/auth/callback"
+]
+
+[pos]
+embedded = false

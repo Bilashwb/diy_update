@@ -1,0 +1,592 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = "postgresql://diy_admin_user:77QATZcKr8rjXawI32N2XYX7YcvAHVXe@dpg-d5oci4umcj7s73ap2130-a.oregon-postgres.render.com/diy_admin"
+}
+
+model Session {
+  id            String    @id
+  shop          String
+  state         String
+  isOnline      Boolean   @default(false)
+  scope         String?   @db.Text
+  expires       DateTime?
+  accessToken   String
+  userId        BigInt?
+  firstName     String?
+  lastName      String?
+  email         String?
+  accountOwner  Boolean   @default(false)
+  locale        String?
+  collaborator  Boolean?  @default(false)
+  emailVerified Boolean?  @default(false)
+}
+
+model Quotations {
+  id                  Int               @id @default(autoincrement())
+  name                String
+  email               String
+  phone               String?
+  company             String?
+  shopify_order_id    String?
+  abn                 String?
+  note                String?           @db.Text
+  shopify_customer_id String?
+  validity            Int
+  status              Int               @default(0) // 0-draft, 1-active
+  email_send          DateTime?
+  expire_date         DateTime?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  messages            Messages[]
+  clientDocuments     ClientDocuments[]
+  items               QuotationItem[]
+  order               Order?
+}
+
+model Messages {
+  id           Int           @id @default(autoincrement())
+  quotation_id Int
+  message      String        @db.Text
+  sender       MessageSender
+  attachment   String?
+  createdAt    DateTime      @default(now())
+
+  quotation Quotations @relation(fields: [quotation_id], references: [id], onDelete: Cascade)
+}
+
+enum MessageSender {
+  client
+  admin
+}
+
+model ClientDocuments {
+  id             Int         @id @default(autoincrement())
+  customer_email String
+  attachment     String?
+  quotation_id   Int?
+  file_name      String?
+  status         Int         @default(0) // 0-pending, 1-approved, 2-rejected
+  createdAt      DateTime    @default(now())
+  quotation      Quotations? @relation(fields: [quotation_id], references: [id], onDelete: Cascade)
+}
+
+model DoorStyle {
+  id          Int     @id @default(autoincrement())
+  name        String
+  description String? @db.Text
+  price       Float?
+  thickness   Int     @default(0)
+  weight      Float?
+  image       String?
+  status      Boolean @default(true)
+
+  // Many-to-Many through the pivot table
+  products ProductDoorStyle[]
+
+  colors   DoorColor[]    @relation("DoorStyleColors")
+  
+  // UPDATED: Added relation name for the Many-to-Many connection
+  finishes DoorFinishes[] @relation("DoorStyleFinishes")
+}
+
+model DoorColor {
+  id           Int     @id @default(autoincrement())
+  name         String
+  hexcode      String?
+  supplierCode String?
+  brandName    String?
+  description  String? @db.Text
+  surcharge    Float?
+  status       Boolean @default(true)
+
+  // Relation to DoorStyles (Many-to-Many)
+  doorStyles DoorStyle[] @relation("DoorStyleColors")
+}
+
+model DoorFinishes {
+  id     Int     @id @default(autoincrement())
+  name   String
+  price  Float?
+  finish String?
+  status Boolean @default(true)
+
+  // REMOVED: styleId Int? 
+  // REMOVED: style DoorStyle? ...
+
+  // NEW: Many-to-Many relation to DoorStyles
+  // This allows one finish to belong to multiple styles
+  styles DoorStyle[] @relation("DoorStyleFinishes")
+}
+
+model HardwareBrands {
+  id          Int     @id @default(autoincrement())
+  name        String
+  description String? @db.Text
+  url         String?
+  status      Boolean @default(true)
+
+  // Relation to HardwareProducts
+  products           HardwareProducts[]
+  requirementOptions HardwareRequirementOption[]
+}
+
+model HardwareCategory {
+  id          Int     @id @default(autoincrement())
+  name        String  @unique
+  description String? @db.Text
+  status      Boolean @default(true)
+
+  // Relations
+  hardwareTypes HardwareTypes[]
+}
+
+model HardwareTypes {
+  id          Int     @id @default(autoincrement())
+  name        String
+  description String? @db.Text
+  status      Boolean @default(true)
+
+  // Foreign key to HardwareCategory
+  categoryId Int?
+  category   HardwareCategory? @relation(fields: [categoryId], references: [id])
+
+  // Relations
+  products     HardwareProducts[]
+  requirements HardwareRequirement[]
+}
+
+model HardwareProducts {
+  id                 Int                         @id @default(autoincrement())
+  name               String
+  brandId            Int
+  htypeId            Int?
+  description        String?                     @db.Text
+  model_number       String?
+  price              Float?
+  markup             Float?
+  status             Boolean                     @default(true)
+  weight             Float                       @default(0)
+  // Relations
+  brand              HardwareBrands              @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  hardware_type      HardwareTypes?              @relation(fields: [htypeId], references: [id], onDelete: Cascade)
+  requirementOptions HardwareRequirementOption[]
+}
+
+
+model AssemblingCostTypes {
+  id                 Int                         @id @default(autoincrement())
+  name               String
+  description        String?                     @db.Text
+  price              Float?
+  status             Boolean                     @default(true)
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  status    String   @default("Active") // Active, Inactive
+  roleId    Int
+  role      Role     @relation(fields: [roleId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Role {
+  id          Int     @id @default(autoincrement())
+  name        String  @unique // e.g., "Administrator", "Editor"
+  description String?
+  permissions String  @default("[]") // Storing JSON array of permissions
+  users       User[]
+}
+
+model Category {
+  id          Int      @id @default(autoincrement())
+  title       String
+  slug        String   @unique
+  description String?  @db.Text
+  image       String?
+  is_active   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  subCategories SubCategory[]
+
+  // back relation
+  products Product[] @relation("ProductRoom")
+}
+
+model SubCategory {
+  id          Int           @id @default(autoincrement())
+  title       String
+  slug        String        @unique
+  description String?       @db.Text
+  image       String?
+  is_active   Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  category_id Int
+  category    Category      @relation(fields: [category_id], references: [id])
+  parent_id   Int?
+  parent      SubCategory?  @relation("SubCategoryChildren", fields: [parent_id], references: [id])
+  children    SubCategory[] @relation("SubCategoryChildren")
+
+  // back-relations for product
+  products_as_category    Product[] @relation("ProductCategory")
+  products_as_subcategory Product[] @relation("ProductSubCategory")
+}
+
+model Pricing {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String?  @db.Text
+  slug        String   @unique
+  label       String?
+  value       Float?
+  note        String
+  unit        String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Product {
+  id                       Int      @id @default(autoincrement())
+  title                    String
+  description              String?  @db.Text
+  price                    Float?
+  status                   String
+  shopify_product_id       String?
+  roomId                   Int?
+  category_id              Int?
+  subcategory_id           Int?
+  cabinetType              String
+  dimension                Json?
+  is_featured              Boolean  @default(false)
+  assembly                 Boolean  @default(false)
+  carcass_charge           Float    @default(0)
+  complete_assembly_charge Float    @default(0)
+  door_quantity            Int      @default(1)
+  drawer_quantity          Int      @default(1)
+  cabinet_quantity         Int      @default(1)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  // optional relation + relation name + back link exists
+  room Category? @relation("ProductRoom", fields: [roomId], references: [id])
+
+  // two relations to the same model require distinct names + back links on SubCategory
+  category             SubCategory?          @relation("ProductCategory", fields: [category_id], references: [id])
+  sub_category         SubCategory?          @relation("ProductSubCategory", fields: [subcategory_id], references: [id])
+  doorStyles           ProductDoorStyle[]
+  components           ProductComponent[]
+  hardwareRequirements HardwareRequirement[]
+  productOptions       ProductOption[]
+  orderItems           OrderItem[]
+}
+
+model ProductDoorStyle {
+  id          Int       @id @default(autoincrement())
+  productId   Int
+  doorStyleId Int
+  image       String? // Extra attribute for this product–doorstyle relation
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  doorStyle   DoorStyle @relation(fields: [doorStyleId], references: [id])
+
+  @@unique([productId, doorStyleId]) // prevents duplicates
+}
+
+model ProductComponent {
+  id          Int      @id @default(autoincrement())
+  title       String
+  quantity    Float?
+  formula     String?
+  product_id  Int
+  is_door     Boolean  @default(false)
+  is_hardware Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  product     Product  @relation(fields: [product_id], references: [id], onDelete: Cascade)
+}
+
+model HardwareRequirement {
+  id Int @id @default(autoincrement())
+
+  // Link to Parent Product
+  productId Int
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  // The "Abstract" Requirement (e.g., Type = "Hinge")
+  hardwareTypeId Int
+  hardwareType   HardwareTypes @relation(fields: [hardwareTypeId], references: [id], onDelete: Cascade)
+
+  // Calculation Settings
+  quantity   Float   @default(1)
+  calcMethod String  @default("fixed") // e.g., 'fixed', 'per_drawer', 'per_cabinet'
+  notes      String?
+
+  // Relation to the specific options (The bottom list in your UI)
+  options HardwareRequirementOption[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// 2. The "Available Brand Options" Rows
+// (e.g., Option 1: Blum Hinge, Option 2: Hettich Hinge)
+model HardwareRequirementOption {
+  id Int @id @default(autoincrement())
+
+  // Link to the Requirement above
+  requirementId Int
+  requirement   HardwareRequirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+
+  // The specific Brand selected
+  brandId Int
+  brand   HardwareBrands @relation(fields: [brandId], references: [id], onDelete: Cascade)
+
+  // The specific Product selected
+  hardwareProductId Int
+  hardwareProduct   HardwareProducts @relation(fields: [hardwareProductId], references: [id], onDelete: Cascade)
+}
+
+// This is the parent option (e.g., "Hinge Configuration")
+model ProductOption {
+  id           String  @id @default(uuid())
+  internalName String
+  displayName  String
+  optionType   String //  e.g., "Hinge Side", "Select (Dropdown)", "Text Input"
+  description  String? @db.Text
+  required     Boolean @default(false)
+  active       Boolean @default(true)
+  productId    Int
+  product      Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  // Stores UI preference like "Buttons" vs "Radio" (mostly for Hinge Side)
+  displayStyle String? @default("Buttons")
+
+  // Relation: An option can have many values (choices)
+  values ProductOptionValue[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// This stores the specific choices and costs (e.g., "Left Side" - $0, "Right Side" - $5)
+model ProductOptionValue {
+  id    String  @id @default(uuid())
+  label String // The text shown (e.g., "Blum", "Left Side")
+  price Decimal @default(0.00) // The extra cost associated with this value
+
+  productOptionId String
+  productOption   ProductOption @relation(fields: [productOptionId], references: [id], onDelete: Cascade)
+}
+
+model QuotationItem {
+  id          Int        @id @default(autoincrement())
+  quotationId Int
+  quotation   Quotations @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  productId   Int
+  productName String? // Snapshot of name in case product changes later
+
+  // Configuration details
+  doorStyleId   Int?
+  doorStyleName String? // Snapshot
+  colorId       Int?
+  colorName     String? // Snapshot
+  finishId      Int?
+  finishName    String? // Snapshot
+
+  // JSON fields are best for flexible data like dimensions & options
+  dimensions      Json // Stores { width: 500, height: 720 }
+  selectedOptions Json? // Stores extra user inputs (if any)
+
+  quantity   Int
+  unitPrice  Float
+  totalPrice Float
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Address {
+  id        Int      @id @default(autoincrement())
+  address1  String
+  address2  String?
+  city      String
+  province  String?
+  country   String
+  zip       String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  billingOrders  Order[] @relation("BillingAddress")
+  shippingOrders Order[] @relation("ShippingAddress")
+
+  @@map("addresses")
+}
+
+// --------------------------------------
+// ORDER SYSTEM
+// --------------------------------------
+
+model Order {
+  id          Int    @id @default(autoincrement())
+  orderNumber String
+
+  quotationId Int        @unique
+  quotation   Quotations @relation(fields: [quotationId], references: [id])
+
+  customerName      String
+  customerEmail     String
+  customerPhone     String?
+  company           String?
+  abn               String?
+  shopifyCustomerId String?
+  jobNumber         String?
+  jobName           String?
+  bookingId         Int?      @unique
+  booking           Bookings? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  // Address relations
+  billingAddressId  Int?
+  billingAddress    Address?  @relation("BillingAddress", fields: [billingAddressId], references: [id])
+
+  shippingAddressId Int?
+  shippingAddress   Address? @relation("ShippingAddress", fields: [shippingAddressId], references: [id])
+
+  subtotal Float
+  tax      Float @default(0)
+  discount Float @default(0)
+  total    Float
+
+  status           OrderStatus      @default(PENDING)
+  productionstatus ProductionStatus @default(NOT_STARTED)
+  paymentStatus    PaymentStatus    @default(UNPAID)
+
+  notes             String?   @db.Text
+  lastDateofBooking DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  items      OrderItem[]
+  statusLogs ProductionStatusLog[]
+}
+
+model OrderItem {
+  id      Int   @id @default(autoincrement())
+  orderId Int
+  order   Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  // Link to original product (Optional, in case product is deleted later)
+  productId Int?
+  product   Product? @relation(fields: [productId], references: [id])
+
+  // Product Snapshots (Crucial for historical accuracy)
+  productName String
+  sku         String?
+
+  // Configuration Snapshots (Mirrors QuotationItem logic)
+  doorStyleName String?
+  colorName     String?
+  finishName    String?
+
+  // Technical Specs
+  dimensions      Json // Stores { width: 500, height: 720, depth: 560 }
+  selectedOptions Json? // Stores { "Hinge Side": "Left", "Handles": "None" }
+
+  // Pricing
+  quantity   Int
+  unitPrice  Float
+  totalPrice Float
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// --------------------------------------
+// ENUMS
+// --------------------------------------
+
+enum OrderStatus {
+  PENDING // Order created, awaiting review
+  CONFIRMED // Approved by admin
+  PROCESSING // Sent to manufacturing list
+  PRODUCTION // Currently being built
+  READY_FOR_DISPATCH // Built, waiting for truck
+  DISPATCHED // On the way
+  DELIVERED // Complete
+  CANCELLED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PARTIAL
+  PAID
+  REFUNDED
+}
+
+enum ProductionStatus {
+  NOT_STARTED
+  AWAITING_APPROVAL
+  APPROVED
+  CUTTING
+  ASSEMBLY
+  FINISHING
+  QUALITY_CHECK
+  COMPLETED
+}
+
+model ProductionStatusLog {
+  id         String           @id @default(uuid())
+  orderId    Int
+  fromStatus ProductionStatus
+  toStatus   ProductionStatus
+  changedBy  String? // userId, employeeId, or system
+  note       String? // optional comment
+  createdAt  DateTime         @default(now())
+
+  production Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+model DepotLocations {
+  id          Int      @id @default(autoincrement())
+  name        String
+  address     String
+  suburb      String
+  state       String
+  postcode    Int
+  companyName String?
+  timing      Json? // [{ day:"monday", open:"10", close:"22" }]
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  bookings Bookings[]
+}
+
+model Bookings {
+  id              Int             @id @default(autoincrement())
+  company         String?
+  jobName         String?
+  jobNumber       String?
+  addressline1    String?
+  assemblyType    String?
+  fulfilmentType  String?
+  availableDate   DateTime?
+  notes           String?         @db.Text
+  isBookingMade   Boolean         @default(false)
+  order           Order?
+  depotId         Int?
+  depot           DepotLocations? @relation(fields: [depotId], references: [id], onDelete: Cascade)
+  tracking_number String?
+  connote_file    String?
+  createdAt       DateTime        @default(now())
+
+  @@index([depotId])
+}
+
